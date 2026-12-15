@@ -1,0 +1,206 @@
+const plans = {
+  reset_1: [],
+  p10_100: [...Array(15).fill(3), ...Array(15).fill(6), ...Array(15).fill(10), ...Array(15).fill(13), ...Array(15).fill(16), ...Array(15).fill(18), ...Array(10).fill(26)],
+  p12_120: [...Array(15).fill(2), ...Array(15).fill(4), ...Array(15).fill(6), ...Array(15).fill(9), ...Array(15).fill(12), ...Array(15).fill(15), ...Array(15).fill(18), ...Array(10).fill(16), ...Array(5).fill(19)],
+  p8_120: [...Array(15).fill(3), ...Array(15).fill(6), ...Array(15).fill(9), ...Array(15).fill(12), ...Array(15).fill(16), ...Array(15).fill(20), ...Array(15).fill(24), ...Array(15).fill(22)],
+  p10_jiao_100: [...Array(34).fill(1), ...Array(66).fill(2)],
+  p6_120: [...Array(45).fill(1), ...Array(45).fill(2), ...Array(15).fill(3), ...Array(15).fill(4)],
+  p4_120: [...Array(30).fill(1), ...Array(30).fill(2), ...Array(30).fill(3), ...Array(15).fill(4), ...Array(10).fill(5), ...Array(5).fill(6)],
+  p2_jiao_gold: [...Array(30).fill(2), ...Array(30).fill(4), ...Array(30).fill(6), ...Array(30).fill(10)],
+  p2_jiao_120: [...Array(44).fill(1), ...Array(76).fill(2)]
+};
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById(tab.dataset.target).classList.add('active');
+  });
+});
+
+document.querySelectorAll('.plan-card').forEach(card => {
+  card.addEventListener('mouseenter', () => {
+    document.getElementById('d-mode').innerText = card.dataset.mode;
+    document.getElementById('d-cost').innerText = card.dataset.cost;
+    document.getElementById('d-mult').innerText = card.dataset.mult;
+    document.getElementById('d-profit').innerText = card.dataset.profit;
+  });
+});
+
+document.getElementById('copy-tg').addEventListener('click', () => {
+  navigator.clipboard.writeText('@jiegk');
+  const btn = document.getElementById('copy-tg');
+  btn.innerText = '✅ 已复制 @jiegk';
+  setTimeout(() => { btn.innerText = '✈️ TG: @jiegk'; }, 1500);
+});
+
+Object.keys(plans).forEach(id => {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    const isReset = id === 'reset_1';
+    const label = isReset ? '归零重置 (1倍)' : btn.querySelector('.plan-title').innerText;
+    const expectedCost = isReset ? '' : `${btn.dataset.cost} (${btn.dataset.mode.split(' ')[0]})`;
+    executeSimpleFill(plans[id], isReset, 0, label, expectedCost);
+  });
+});
+
+document.getElementById('btn-custom').addEventListener('click', () => {
+  const step = Math.max(1, parseInt(document.getElementById('step-num').value, 10) || 8);
+  executeSimpleFill([], false, step, `自定义每 ${step} 期 +1 倍`, '按120期计算');
+});
+
+async function executeSimpleFill(mList, isReset, customStep, planName, expectedCost) {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab || !tab.url || !tab.url.startsWith('http')) {
+    alert('⚠️ 产奖基地 · 杰哥追号助手：请先切换到【投注网页】标签页再点击！');
+    return;
+  }
+  chrome.scripting.executeScript({
+    target: { tabId: tab.id, allFrames: true },
+    func: runFastFillEngine,
+    args: [mList, isReset, customStep, planName, expectedCost]
+  });
+  window.close();
+}
+
+async function runFastFillEngine(mList, isReset, customStep, planName, expectedCost) {
+  if (!document.body || !document.body.innerText.includes('生成追号单')) return;
+
+  // 右下角无遮罩精致悬浮卡片（不挡视线、绿灯自动淡出、红灯常驻提醒）
+  function showCornerCard(titleText, bodyHtml, isWarn = false) {
+    const old = document.getElementById('cjjd-corner-card');
+    if (old) old.remove();
+
+    const card = document.createElement('div');
+    card.id = 'cjjd-corner-card';
+    Object.assign(card.style, {
+      position: 'fixed', bottom: '68px', right: '24px', width: '320px',
+      padding: '15px 18px', borderRadius: '16px', zIndex: '2147483647',
+      background: 'linear-gradient(145deg, rgba(15, 23, 42, 0.94), rgba(9, 13, 22, 0.96))',
+      backdropFilter: 'blur(20px) saturate(160%)', webkitBackdropFilter: 'blur(20px) saturate(160%)',
+      border: isWarn ? '1px solid rgba(245, 158, 11, 0.65)' : '1px solid rgba(56, 189, 248, 0.45)',
+      boxShadow: '0 14px 36px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.22)',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif',
+      color: '#f8fafc', textAlign: 'left', transition: 'all 0.35s ease',
+      opacity: '0', transform: 'translateY(12px)'
+    });
+
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.09);padding-bottom:8px;margin-bottom:9px;">
+        <span style="font-size:12.5px;font-weight:800;color:#fbbf24;letter-spacing:0.3px;">🏆 产奖基地 · 乌鸦实验室</span>
+        <span style="font-size:10.5px;color:#38bdf8;background:rgba(56,189,248,0.12);padding:1px 7px;border-radius:99px;">38wan.com</span>
+      </div>
+      <div style="font-size:13.5px;font-weight:700;margin-bottom:7px;color:${isWarn ? '#fbbf24' : '#34d399'};">${titleText}</div>
+      <div style="font-size:12.5px;line-height:1.65;color:#cbd5e1;margin-bottom:12px;">${bodyHtml}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:11px;color:#64748b;">✈️ TG: @jiegk</span>
+        <button id="cjjd-card-ok" style="background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;border:none;border-radius:99px;padding:5px 16px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgba(37,99,235,0.4);">知道了</button>
+      </div>
+    `;
+
+    document.body.appendChild(card);
+    requestAnimationFrame(() => {
+      card.style.opacity = '1';
+      card.style.transform = 'translateY(0)';
+    });
+
+    const closeCard = () => {
+      card.style.opacity = '0';
+      card.style.transform = 'translateY(10px)';
+      setTimeout(() => card.remove(), 300);
+    };
+    document.getElementById('cjjd-card-ok').onclick = closeCard;
+
+    // 金额正常时 6 秒后自动优雅淡出，不打扰操作；异常警告则常驻等手动确认
+    if (!isWarn) {
+      setTimeout(closeCard, 6000);
+    }
+  }
+
+  const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+  const allOnes = Array.from(document.querySelectorAll('input')).filter(
+    el => el.offsetParent !== null && (isReset ? Number(el.value) >= 1 : el.value === '1')
+  );
+  const firstRowInput = allOnes[allOnes.length > 1 ? 1 : 0];
+  if (!firstRowInput) {
+    showCornerCard(
+      '⚠️ 请先生成追号列表',
+      '请先在网页上填好期数并点击橙色 <b>【生成追号单】</b>，等列表变成 1 倍后再点插件！',
+      true
+    );
+    return;
+  }
+
+  let scroller = firstRowInput.parentElement;
+  while (scroller && scroller !== document.body) {
+    if (scroller.scrollHeight > scroller.clientHeight + 10) break;
+    scroller = scroller.parentElement;
+  }
+
+  const maxLimit = mList.length > 0 ? mList.length : 120;
+  const seen = [];
+  let prevTop = -1;
+
+  while (scroller && scroller.scrollTop !== prevTop) {
+    prevTop = scroller.scrollTop;
+    scroller.querySelectorAll('input').forEach(inp => {
+      let box = inp.parentElement;
+      while (box && box !== scroller && !/20\d{7,}/.test(box.innerText)) box = box.parentElement;
+      const m = box ? box.innerText.match(/20\d{7,}/) : null;
+      if (m) {
+        if (!seen.includes(m[0])) seen.push(m[0]);
+        const idx = seen.indexOf(m[0]);
+        let mult = 1;
+        if (!isReset) {
+          if (customStep > 0) {
+            mult = Math.floor(idx / customStep) + 1;
+          } else {
+            mult = idx < maxLimit ? mList[idx] : 1;
+          }
+        }
+        if (inp.value !== String(mult)) {
+          nativeSetter.call(inp, String(mult));
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+          inp.dispatchEvent(new Event('change', { bubbles: true }));
+          inp.dispatchEvent(new Event('blur', { bubbles: true }));
+        }
+      }
+    });
+    scroller.scrollTop += 150;
+    await new Promise(r => setTimeout(r, 30));
+  }
+
+  if (scroller) scroller.scrollTop = 0;
+  await new Promise(r => setTimeout(r, 80));
+
+  const totalMatch = document.body.innerText.match(/追号总金额[：:\s]*([\d.]+)\s*元/);
+  const actualNum = totalMatch ? parseFloat(totalMatch[1]) : null;
+  const actualTotalStr = actualNum !== null ? `${actualNum} 元` : '请查看左下角';
+  const filledCount = Math.min(seen.length, maxLimit);
+
+  if (isReset) {
+    showCornerCard(
+      `↺ 已重置全部 ${seen.length} 期为 1 倍`,
+      `当前追号总金额：<b style="color:#38bdf8;">${actualTotalStr}</b>`
+    );
+    return;
+  }
+
+  const expectedNums = (expectedCost.match(/[\d.]+/g) || []).map(Number);
+  const isMatched = actualNum !== null && expectedNums.some(n => Math.abs(n - actualNum) < 0.05);
+  const statusBadge = expectedNums.length === 0
+    ? ''
+    : (isMatched
+        ? `<div style="margin-top:6px;padding:5px 9px;border-radius:7px;background:rgba(16,185,129,0.16);color:#34d399;font-weight:700;font-size:11.5px;">✅ 金额核对完全一致，可放心确认！</div>`
+        : `<div style="margin-top:6px;padding:5px 9px;border-radius:7px;background:rgba(239,68,68,0.2);color:#fca5a5;font-weight:700;font-size:11.5px;">⚠️ 金额不一致！请检查【2分/2角】或注数！</div>`);
+
+  showCornerCard(
+    `✅ 【${planName}】已填满前 ${filledCount} 期`,
+    `预设满期金额：<b style="color:#fbbf24;">${expectedCost}</b><br>` +
+    `当前实际金额：<b style="color:#38bdf8;">${actualTotalStr}</b>` +
+    statusBadge,
+    !isMatched && expectedNums.length > 0
+  );
+}

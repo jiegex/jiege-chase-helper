@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "杰哥追号助手",
+  "version": "8.6",
+  "description": "乌鸦实验室联合出品 · 一键自动填充追号矩阵 | 38wan.com · TG: @jiegk",
+  "permissions": ["activeTab", "scripting"],
+  "icons": {
+    "16": "icon.png",
+    "48": "icon.png",
+    "128": "icon.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": "icon.png",
+    "default_title": "杰哥追号助手 · 乌鸦实验室"
+  }
+}

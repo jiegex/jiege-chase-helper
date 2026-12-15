@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      width: 380px; padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #f8fafc; margin: 0; position: relative; overflow: hidden;
+      background: radial-gradient(circle at 15% 5%, #1e293b 0%, #090d16 60%, #030508 100%);
+    }
+    .orb-gold {
+      position: absolute; top: -30px; right: -20px; width: 180px; height: 180px;
+      background: radial-gradient(circle, rgba(245, 158, 11, 0.28) 0%, rgba(245, 158, 11, 0) 70%);
+      border-radius: 50%; pointer-events: none; z-index: 0;
+    }
+    .orb-blue {
+      position: absolute; bottom: -30px; left: -20px; width: 190px; height: 190px;
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.25) 0%, rgba(59, 130, 246, 0) 70%);
+      border-radius: 50%; pointer-events: none; z-index: 0;
+    }
+    .glass-shell {
+      position: relative; z-index: 1;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(28px) saturate(160%); -webkit-backdrop-filter: blur(28px) saturate(160%);
+      border-radius: 22px; padding: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65), inset 0 1px 2px rgba(255, 255, 255, 0.25), inset 0 -2px 5px rgba(0, 0, 0, 0.5);
+    }
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo-box {
+      width: 36px; height: 36px; border-radius: 11px;
+      background: linear-gradient(145deg, #1e293b, #0f172a); border: 1px solid rgba(251, 191, 36, 0.45);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.2); flex-shrink: 0;
+    }
+    .brand-text { display: flex; flex-direction: column; }
+    .brand-title-row { display: flex; align-items: center; gap: 6px; }
+    .brand h3 { margin: 0; font-size: 15.5px; font-weight: 800; color: #ffffff; letter-spacing: 0.5px; }
+    .lab-tag {
+      font-size: 10px; background: linear-gradient(135deg, #f59e0b, #d97706); color: #090d16;
+      padding: 1.5px 7px; border-radius: 99px; font-weight: 800; letter-spacing: 0.3px;
+    }
+    .brand-sub { font-size: 10px; color: #94a3b8; margin-top: 2px; font-weight: 500; letter-spacing: 0.5px; }
+    .btn-reset {
+      background: rgba(255, 255, 255, 0.06); color: #cbd5e1; border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 99px; padding: 6px 12px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+      transition: 0.2s;
+    }
+    .btn-reset:hover { background: #ef4444; color: #fff; border-color: #ef4444; }
+    .dashboard {
+      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 15px; padding: 10px 14px; margin-bottom: 12px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.08);
+    }
+    .stat-item { display: flex; flex-direction: column; }
+    .stat-label { font-size: 10.5px; color: #64748b; }
+    .stat-val { font-size: 12.5px; font-weight: 700; color: #38bdf8; margin-top: 2px; }
+    .stat-val.profit { color: #10b981; }
+    .tabs {
+      display: flex; background: rgba(9, 13, 22, 0.65); border-radius: 99px; padding: 4px; margin-bottom: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .tab {
+      flex: 1; text-align: center; padding: 6px 0; font-size: 12.5px; font-weight: 600;
+      color: #94a3b8; border-radius: 99px; cursor: pointer; transition: 0.25s;
+    }
+    .tab.active {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4), inset 0 1px 1px rgba(255,255,255,0.3);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .plan-card {
+      width: 100%; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 14px; padding: 10px 13px; margin-bottom: 8px; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center; transition: 0.2s; text-align: left;
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.06);
+    }
+    .plan-card:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(251, 191, 36, 0.5); transform: translateY(-1px); }
+    .plan-info { display: flex; flex-direction: column; }
+    .plan-title { font-size: 13px; font-weight: 700; color: #f8fafc; }
+    .plan-desc { font-size: 10.5px; color: #94a3b8; margin-top: 2px; }
+    .plan-badge {
+      font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px;
+      background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .plan-badge.gold { background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .custom-bar {
+      display: flex; gap: 8px; margin-top: 10px; padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08); align-items: center;
+    }
+    .custom-bar span { font-size: 11.5px; color: #cbd5e1; font-weight: 500; white-space: nowrap; }
+    .custom-bar input {
+      width: 50px; background: rgba(9, 13, 22, 0.7); border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fbbf24; font-weight: 800; border-radius: 99px; padding: 4px; text-align: center; font-size: 12.5px;
+    }
+    .custom-bar button {
+      flex: 1; background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff;
+      border: none; border-radius: 99px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+    }
+    .footer {
+      margin-top: 11px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .pill-link {
+      flex: 1; text-align: center; text-decoration: none; cursor: pointer; font-size: 11.5px; font-weight: 700;
+      padding: 5px 10px; border-radius: 99px; background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14); transition: 0.2s;
+    }
+    .pill-site { color: #fbbf24; }
+    .pill-site:hover { background: #fbbf24; color: #090d16; }
+    .pill-tg { color: #38bdf8; }
+    .pill-tg:hover { background: #38bdf8; color: #090d16; }
+  </style>
+</head>
+<body>
+  <div class="orb-gold"></div>
+  <div class="orb-blue"></div>
+  <div class="glass-shell">
+    <div class="header">
+      <div class="brand">
+        <div class="logo-box">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M3 17L9 11L13 15L21 7" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M15 7H21V13" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="9" cy="11" r="2.2" fill="#38bdf8"/>
+            <circle cx="13" cy="15" r="2.2" fill="#38bdf8"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h3>杰哥追号助手</h3>
+            <span class="lab-tag">乌鸦实验室</span>
+          </div>
+          <span class="brand-sub">38WAN.COM · 产奖基地联合出品</span>
+        </div>
+      </div>
+      <button class="btn-reset" id="reset_1" title="清空当前倍投，全部恢复1倍">↺ 重置1倍</button>
+    </div>
+
+    <div class="dashboard">
+      <div class="stat-item"><span class="stat-label">推荐金额模式</span><span class="stat-val" id="d-mode">2分模式 (0.02元)</span></div>
+      <div class="stat-item"><span class="stat-label">满期预算上限</span><span class="stat-val" id="d-cost">250.00 元</span></div>
+      <div class="stat-item"><span class="stat-label">倍投阶梯跨度</span><span class="stat-val" id="d-mult">3倍 → 26倍 (100期)</span></div>
+      <div class="stat-item"><span class="stat-label">中出预期净利</span><span class="stat-val profit" id="d-profit">+49.8 ~ +259.6 元</span></div>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" data-target="panel-fen">2分模式 · 高频矩阵</div>
+      <div class="tab" data-target="panel-jiao">2角模式 · 暴利狙击</div>
+    </div>
+
+    <div class="panel active" id="panel-fen">
+      <button class="plan-card" id="p10_100" data-mode="2分模式 (0.02元)" data-cost="250.00 元" data-mult="3倍 → 26倍 (100期)" data-profit="+49.8 ~ +259.6 元">
+        <div class="plan-info"><span class="plan-title">10注 · 100期黄金阶梯</span><span class="plan-desc">前15期3倍起步 · 黄金窗口集中收割</span></div>
+        <span class="plan-badge gold">主力推荐</span>
+      </button>
+      <button class="plan-card" id="p12_120" data-mode="2分模式 (0.02元)" data-cost="295.20 / 246.00 元" data-mult="2倍 → 19倍 (120期)" data-profit="+32.0 ~ +349.2 元">
+        <div class="plan-info"><span class="plan-title">12注 / 10注 · 120期稳健矩阵</span><span class="plan-desc">兼顾前中期爆发与120期长尾防守</span></div>
+        <span class="plan-badge">通用版</span>
+      </button>
+      <button class="plan-card" id="p8_120" data-mode="2分模式 (0.02元)" data-cost="268.80 元" data-mult="3倍 → 24倍 (120期)" data-profit="+51.6 ~ +312.0 元">
+        <div class="plan-info"><span class="plan-title">8注 · 120期均衡高倍</span><span class="plan-desc">单倍成本低 · 中后期利润厚实</span></div>
+        <span class="plan-badge">均衡版</span>
+      </button>
+    </div>
+
+    <div class="panel" id="panel-jiao">
+      <button class="plan-card" id="p10_jiao_100" data-mode="2角模式 (0.20元)" data-cost="332.00 元" data-mult="1倍 → 2倍 (100期)" data-profit="+60.0 ~ +324.0 元">
+        <div class="plan-info"><span class="plan-title">10注 · 100期 35期翻倍</span><span class="plan-desc">前34期1倍平推 · 第35期起翻2倍</span></div>
+        <span class="plan-badge">平推翻倍</span>
+      </button>
+      <button class="plan-card" id="p6_120" data-mode="2角模式 (0.20元)" data-cost="288.00 元" data-mult="1倍 → 4倍 (120期)" data-profit="+142.0 ~ +563.2 元">
+        <div class="plan-info"><span class="plan-title">6注 · 120期中赔率狙击</span><span class="plan-desc">前90期仅1~2倍 · 单次净利破百</span></div>
+        <span class="plan-badge gold">高胜率</span>
+      </button>
+      <button class="plan-card" id="p4_120" data-mode="2角模式 (0.20元)" data-cost="260.00 元" data-mult="1倍 → 6倍 (120期)" data-profit="+172.0 ~ +935.2 元">
+        <div class="plan-info"><span class="plan-title">4注 · 120期暴利狙击</span><span class="plan-desc">心水号精简狙击 · 最高净赚900+</span></div>
+        <span class="plan-badge">狙击版</span>
+      </button>
+      <button class="plan-card" id="p2_jiao_gold" data-mode="2角模式 (0.20元)" data-cost="264.00 元" data-mult="2倍 → 10倍 (120期)" data-profit="+368.0 ~ +1812 元">
+        <div class="plan-info"><span class="plan-title">2注 · 120期黄金版</span><span class="plan-desc">2→4→6→10倍阶梯 · 博取千元回报</span></div>
+        <span class="plan-badge gold">暴利版</span>
+      </button>
+      <button class="plan-card" id="p2_jiao_120" data-mode="2角模式 (0.20元)" data-cost="78.40 元" data-mult="1倍 → 2倍 (120期)" data-profit="+178.4 ~ +373.6 元">
+        <div class="plan-info"><span class="plan-title">2注 · 120期轻仓试水</span><span class="plan-desc">前44期1倍 · 第45期起翻2倍</span></div>
+        <span class="plan-badge">低成本</span>
+      </button>
+    </div>
+
+    <div class="custom-bar">
+      <span>自定义：每</span>
+      <input type="number" id="step-num" value="8" min="1" max="50">
+      <span>期 +1倍</span>
+      <button id="btn-custom">执行填充</button>
+    </div>
+
+    <div class="footer">
+      <a class="pill-link pill-site" href="https://38wan.com" target="_blank" title="打开产奖基地官方导航">🌐 38wan.com</a>
+      <div class="pill-link pill-tg" id="copy-tg" title="点击复制TG联系方式">✈️ TG: @jiegk</div>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
