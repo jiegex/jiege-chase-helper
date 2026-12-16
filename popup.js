@@ -32,7 +32,7 @@ document.getElementById('copy-tg').addEventListener('click', () => {
   navigator.clipboard.writeText('@jiegk');
   const btn = document.getElementById('copy-tg');
   btn.innerText = '✅ 已复制 @jiegk';
-  setTimeout(() => { btn.innerText = '✈️ TG: @jiegk'; }, 1500);
+  setTimeout(() => { btn.innerText = '✈️ @jiegk'; }, 1500);
 });
 
 Object.keys(plans).forEach(id => {
@@ -68,7 +68,6 @@ async function executeSimpleFill(mList, isReset, customStep, planName, expectedC
 async function runFastFillEngine(mList, isReset, customStep, planName, expectedCost) {
   if (!document.body || !document.body.innerText.includes('生成追号单')) return;
 
-  // 右下角无遮罩精致悬浮卡片（不挡视线、绿灯自动淡出、红灯常驻提醒）
   function showCornerCard(titleText, bodyHtml, isWarn = false) {
     const old = document.getElementById('cjjd-corner-card');
     if (old) old.remove();
@@ -84,13 +83,16 @@ async function runFastFillEngine(mList, isReset, customStep, planName, expectedC
       boxShadow: '0 14px 36px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.22)',
       fontFamily: '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif',
       color: '#f8fafc', textAlign: 'left', transition: 'all 0.35s ease',
-      opacity: '0', transform: 'translateY(12px)'
+      opacity: '1', cursor: 'pointer'
     });
 
     card.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.09);padding-bottom:8px;margin-bottom:9px;">
-        <span style="font-size:12.5px;font-weight:800;color:#fbbf24;letter-spacing:0.3px;">🏆 产奖基地 · 乌鸦实验室</span>
-        <span style="font-size:10.5px;color:#38bdf8;background:rgba(56,189,248,0.12);padding:1px 7px;border-radius:99px;">38wan.com</span>
+        <span style="font-size:12px;font-weight:800;color:#fbbf24;letter-spacing:0.2px;">🏆 产奖基地 · 乌鸦实验室</span>
+        <div style="display:flex;gap:4px;">
+          <a href="https://38wan.com" target="_blank" style="text-decoration:none;font-size:10px;color:#38bdf8;background:rgba(56,189,248,0.12);padding:1px 6px;border-radius:99px;">38wan.com</a>
+          <a href="https://n007.top" target="_blank" style="text-decoration:none;font-size:10px;color:#34d399;background:rgba(52,211,153,0.12);padding:1px 6px;border-radius:99px;">007分析</a>
+        </div>
       </div>
       <div style="font-size:13.5px;font-weight:700;margin-bottom:7px;color:${isWarn ? '#fbbf24' : '#34d399'};">${titleText}</div>
       <div style="font-size:12.5px;line-height:1.65;color:#cbd5e1;margin-bottom:12px;">${bodyHtml}</div>
@@ -101,22 +103,20 @@ async function runFastFillEngine(mList, isReset, customStep, planName, expectedC
     `;
 
     document.body.appendChild(card);
-    requestAnimationFrame(() => {
-      card.style.opacity = '1';
-      card.style.transform = 'translateY(0)';
-    });
 
-    const closeCard = () => {
+    const closeCard = (e) => {
+      if (e && e.target && e.target.tagName === 'A') return;
       card.style.opacity = '0';
       card.style.transform = 'translateY(10px)';
-      setTimeout(() => card.remove(), 300);
+      setTimeout(() => { if (card.parentNode) card.remove(); }, 300);
     };
-    document.getElementById('cjjd-card-ok').onclick = closeCard;
 
-    // 金额正常时 6 秒后自动优雅淡出，不打扰操作；异常警告则常驻等手动确认
-    if (!isWarn) {
-      setTimeout(closeCard, 6000);
-    }
+    card.addEventListener('click', closeCard);
+    const okBtn = card.querySelector('#cjjd-card-ok');
+    if (okBtn) okBtn.addEventListener('click', closeCard);
+
+    // 4 秒后自动淡出移除，无需刷新页面
+    setTimeout(closeCard, 4000);
   }
 
   const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
@@ -127,7 +127,7 @@ async function runFastFillEngine(mList, isReset, customStep, planName, expectedC
   if (!firstRowInput) {
     showCornerCard(
       '⚠️ 请先生成追号列表',
-      '请先在网页上填好期数并点击橙色 <b>【生成追号单】</b>，等列表变成 1 倍后再点插件！',
+      '请先在网页上填好期数并点击橙色 <b>【生成追号单】</b>，等列表变成 1 倍后再点插件执行！',
       true
     );
     return;
@@ -173,9 +173,10 @@ async function runFastFillEngine(mList, isReset, customStep, planName, expectedC
   }
 
   if (scroller) scroller.scrollTop = 0;
-  await new Promise(r => setTimeout(r, 80));
+  await new Promise(r => setTimeout(r, 180));
 
-  const totalMatch = document.body.innerText.match(/追号总金额[：:\s]*([\d.]+)\s*元/);
+  const rawText = (document.body.textContent || document.body.innerText || '').replace(/\s+/g, '');
+  const totalMatch = rawText.match(/追号总金额[：:]*([\d.]+)元/);
   const actualNum = totalMatch ? parseFloat(totalMatch[1]) : null;
   const actualTotalStr = actualNum !== null ? `${actualNum} 元` : '请查看左下角';
   const filledCount = Math.min(seen.length, maxLimit);
