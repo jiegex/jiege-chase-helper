@@ -41,17 +41,18 @@ Object.keys(plans).forEach(id => {
   btn.addEventListener('click', async () => {
     const isReset = id === 'reset_1';
     const label = isReset ? '归零重置 (1倍)' : btn.querySelector('.plan-title').innerText;
-    const expectedCost = isReset ? '' : `${btn.dataset.cost} (${btn.dataset.mode.split(' ')[0]})`;
-    executeSimpleFill(plans[id], isReset, 0, label, expectedCost);
+    const unit = parseFloat(btn.dataset.unit || '0');
+    const modePrefix = isReset ? '' : btn.dataset.mode.split(' ')[0];
+    executeAutoAdaptFill(id, plans[id], isReset, 0, label, unit, modePrefix);
   });
 });
 
 document.getElementById('btn-custom').addEventListener('click', () => {
   const step = Math.max(1, parseInt(document.getElementById('step-num').value, 10) || 8);
-  executeSimpleFill([], false, step, `自定义每 ${step} 期 +1 倍`, '按120期计算');
+  executeAutoAdaptFill('custom', [], false, step, `自定义每 ${step} 期 +1 倍`, 0, '');
 });
 
-async function executeSimpleFill(mList, isReset, customStep, planName, expectedCost) {
+async function executeAutoAdaptFill(planId, mList, isReset, customStep, planName, unitCost, modePrefix) {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab || !tab.url || !tab.url.startsWith('http')) {
     alert('⚠️ 产奖基地 · 杰哥追号助手：请先切换到【投注网页】标签页再点击！');
@@ -59,13 +60,12 @@ async function executeSimpleFill(mList, isReset, customStep, planName, expectedC
   }
   chrome.scripting.executeScript({
     target: { tabId: tab.id, allFrames: true },
-    func: runFastFillEngine,
-    args: [mList, isReset, customStep, planName, expectedCost]
+    func: runUserPeriodsEngine,
+    args: [planId, mList, isReset, customStep, planName, unitCost, modePrefix]
   });
   window.close();
 }
-
-async function runFastFillEngine(mList, isReset, customStep, planName, expectedCost) {
+async function runUserPeriodsEngine(planId, mList, isReset, customStep, planName, unitCost, modePrefix) {
   if (!document.body || !document.body.innerText.includes('生成追号单')) return;
 
   function showCornerCard(titleText, bodyHtml, isWarn = false) {
@@ -75,8 +75,9 @@ async function runFastFillEngine(mList, isReset, customStep, planName, expectedC
     const card = document.createElement('div');
     card.id = 'cjjd-corner-card';
     Object.assign(card.style, {
-      position: 'fixed', bottom: '68px', right: '24px', width: '320px',
-      padding: '15px 18px', borderRadius: '16px', zIndex: '2147483647',
+      position: 'fixed', bottom: '56px', right: '16px',
+      width: '320px', maxWidth: 'calc(100vw - 32px)',
+      padding: '14px 16px', borderRadius: '16px', zIndex: '2147483647',
       background: 'linear-gradient(145deg, rgba(15, 23, 42, 0.94), rgba(9, 13, 22, 0.96))',
       backdropFilter: 'blur(20px) saturate(160%)', webkitBackdropFilter: 'blur(20px) saturate(160%)',
       border: isWarn ? '1px solid rgba(245, 158, 11, 0.65)' : '1px solid rgba(56, 189, 248, 0.45)',
@@ -114,11 +115,10 @@ async function runFastFillEngine(mList, isReset, customStep, planName, expectedC
     card.addEventListener('click', closeCard);
     const okBtn = card.querySelector('#cjjd-card-ok');
     if (okBtn) okBtn.addEventListener('click', closeCard);
-
-    // 4 秒后自动淡出移除，无需刷新页面
     setTimeout(closeCard, 4000);
   }
 
+  // 还原之前 100% 成功的无层级限制输入框定位
   const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
   const allOnes = Array.from(document.querySelectorAll('input')).filter(
     el => el.offsetParent !== null && (isReset ? Number(el.value) >= 1 : el.value === '1')
@@ -126,12 +126,17 @@ async function runFastFillEngine(mList, isReset, customStep, planName, expectedC
   const firstRowInput = allOnes[allOnes.length > 1 ? 1 : 0];
   if (!firstRowInput) {
     showCornerCard(
-      '⚠️ 请先生成追号列表',
-      '请先在网页上填好期数并点击橙色 <b>【生成追号单】</b>，等列表变成 1 倍后再点插件执行！',
+      '⚠️ 请先点击【生成追号单】',
+      '请先在网页上输入 <b>100</b> 或 <b>120</b> 期并点击橙色 <b>【生成追号单】</b>，等列表变成 1 倍后再点插件！',
       true
     );
     return;
   }
+
+  // 读取用户在网页上实际生成的总期数（100期 / 120期通用）
+  const rawInitText = (document.body.textContent || document.body.innerText || '').replace(/\s+/g, '');
+  const periodMatch = rawInitText.match(/总期数[：:]*(\d+)期/);
+  const userPeriods = periodMatch ? parseInt(periodMatch[1], 10) : 120;
 
   let scroller = firstRowInput.parentElement;
   while (scroller && scroller !== document.body) {
@@ -139,25 +144,24 @@ async function runFastFillEngine(mList, isReset, customStep, planName, expectedC
     scroller = scroller.parentElement;
   }
 
-  const maxLimit = mList.length > 0 ? mList.length : 120;
   const seen = [];
-  let prevTop = -1;
-
-  while (scroller && scroller.scrollTop !== prevTop) {
-    prevTop = scroller.scrollTop;
-    scroller.querySelectorAll('input').forEach(inp => {
+  const scanAndFill = () => {
+    const container = scroller || document;
+    container.querySelectorAll('input').forEach(inp => {
       let box = inp.parentElement;
-      while (box && box !== scroller && !/20\d{7,}/.test(box.innerText)) box = box.parentElement;
+      while (box && box !== container && !/20\d{7,}/.test(box.innerText)) box = box.parentElement;
       const m = box ? box.innerText.match(/20\d{7,}/) : null;
       if (m) {
         if (!seen.includes(m[0])) seen.push(m[0]);
         const idx = seen.indexOf(m[0]);
         let mult = 1;
         if (!isReset) {
-          if (customStep > 0) {
+          if (idx >= userPeriods) {
+            mult = 1;
+          } else if (customStep > 0) {
             mult = Math.floor(idx / customStep) + 1;
           } else {
-            mult = idx < maxLimit ? mList[idx] : 1;
+            mult = mList[idx] !== undefined ? mList[idx] : mList[mList.length - 1];
           }
         }
         if (inp.value !== String(mult)) {
@@ -168,39 +172,68 @@ async function runFastFillEngine(mList, isReset, customStep, planName, expectedC
         }
       }
     });
-    scroller.scrollTop += 150;
-    await new Promise(r => setTimeout(r, 30));
-  }
+  };
 
   if (scroller) scroller.scrollTop = 0;
+  await new Promise(r => setTimeout(r, 40));
+
+  let prevTop = -1;
+  while (scroller && scroller.scrollTop !== prevTop) {
+    prevTop = scroller.scrollTop;
+    scanAndFill();
+    scroller.scrollTop += Math.max(40, Math.floor(scroller.clientHeight * 0.5));
+    await new Promise(r => setTimeout(r, 40));
+  }
+
+  if (scroller) {
+    scroller.scrollTop = scroller.scrollHeight;
+    await new Promise(r => setTimeout(r, 120));
+    scanAndFill();
+    await new Promise(r => setTimeout(r, 80));
+    scanAndFill();
+    scroller.scrollTop = 0;
+  }
+
   await new Promise(r => setTimeout(r, 180));
 
   const rawText = (document.body.textContent || document.body.innerText || '').replace(/\s+/g, '');
   const totalMatch = rawText.match(/追号总金额[：:]*([\d.]+)元/);
   const actualNum = totalMatch ? parseFloat(totalMatch[1]) : null;
   const actualTotalStr = actualNum !== null ? `${actualNum} 元` : '请查看左下角';
-  const filledCount = Math.min(seen.length, maxLimit);
+  const filledCount = Math.min(seen.length, userPeriods);
 
   if (isReset) {
-    showCornerCard(
-      `↺ 已重置全部 ${seen.length} 期为 1 倍`,
-      `当前追号总金额：<b style="color:#38bdf8;">${actualTotalStr}</b>`
-    );
+    showCornerCard(`↺ 已重置全部 ${filledCount} 期为 1 倍`, `当前追号总金额：<b style="color:#38bdf8;">${actualTotalStr}</b>`);
     return;
   }
 
-  const expectedNums = (expectedCost.match(/[\d.]+/g) || []).map(Number);
+  let expectedNums = [];
+  let expectedStr = `按 ${filledCount} 期计算`;
+  if (mList.length > 0 && unitCost > 0) {
+    let totalMult = 0;
+    for (let i = 0; i < filledCount; i++) {
+      totalMult += (mList[i] !== undefined ? mList[i] : mList[mList.length - 1]);
+    }
+    const calcMain = parseFloat((totalMult * unitCost).toFixed(2));
+    expectedNums.push(calcMain);
+    if (planId === 'p12_120') {
+      const calcAlt10 = parseFloat((totalMult * 0.2).toFixed(2));
+      expectedNums.push(calcAlt10);
+      expectedStr = `${calcMain} / ${calcAlt10} 元 (${modePrefix})`;
+    } else {
+      expectedStr = `${calcMain} 元 (${modePrefix})`;
+    }
+  }
+
   const isMatched = actualNum !== null && expectedNums.some(n => Math.abs(n - actualNum) < 0.05);
-  const statusBadge = expectedNums.length === 0
-    ? ''
-    : (isMatched
-        ? `<div style="margin-top:6px;padding:5px 9px;border-radius:7px;background:rgba(16,185,129,0.16);color:#34d399;font-weight:700;font-size:11.5px;">✅ 金额核对完全一致，可放心确认！</div>`
-        : `<div style="margin-top:6px;padding:5px 9px;border-radius:7px;background:rgba(239,68,68,0.2);color:#fca5a5;font-weight:700;font-size:11.5px;">⚠️ 金额不一致！请检查【2分/2角】或注数！</div>`);
+  const statusBadge = expectedNums.length === 0 ? '' : (isMatched
+    ? `<div style="margin-top:6px;padding:5px 9px;border-radius:7px;background:rgba(16,185,129,0.16);color:#34d399;font-weight:700;font-size:11.5px;">✅ 金额核对完全一致，可放心确认！</div>`
+    : `<div style="margin-top:6px;padding:5px 9px;border-radius:7px;background:rgba(239,68,68,0.2);color:#fca5a5;font-weight:700;font-size:11.5px;">⚠️ 金额与预设不同，请检查【2分/2角】或注数！</div>`);
 
   showCornerCard(
-    `✅ 【${planName}】已填满前 ${filledCount} 期`,
-    `预设满期金额：<b style="color:#fbbf24;">${expectedCost}</b><br>` +
-    `当前实际金额：<b style="color:#38bdf8;">${actualTotalStr}</b>` +
+    `✅ 【${planName}】已填满 ${filledCount} 期`,
+    `该期数理论金额：<b style="color:#fbbf24;">${expectedStr}</b><br>` +
+    `当前实际总金额：<b style="color:#38bdf8;">${actualTotalStr}</b>` +
     statusBadge,
     !isMatched && expectedNums.length > 0
   );
